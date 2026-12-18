@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AFM module</title>
+  <style>
+    /* page margins */
+    .centered { text-align: center; }
+    body {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 2rem;
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 16px;
+      background: #9da3f1;
+      border-radius: 8px;
+      outline: none;
+      margin: 20px 0;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 36px;
+      height: 36px;
+      background: #0e1353;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    input[type=range]::-moz-range-thumb {
+      width: 30px;
+      height: 30px;
+      background: #0e1353;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    input[type=range]::-moz-range-track {
+      height: 16px;
+      background: #C8CAF4;
+      border-radius: 8px;
+    }
+    input[type=range]:focus-visible {
+      outline: 3px solid #0e1353;
+      outline-offset: 4px;
+    }
+
+    .two-columns-grid {
+      display: grid;
+      grid-auto-rows: 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .two-columns-grid > * { padding: 1rem; }
+
+    .scan-area {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 8px;
+      align-items: stretch;
+    }
+    .scan-area canvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      display: block;
+    }
+    input[type=range].vertical {
+      writing-mode: vertical-lr;
+      direction: rtl;
+      width: 16px;
+      height: 100%;
+      margin: 0 12px;
+    }
+    .scan-area > #pos { width: 100%; margin: 0; }
+
+    #graph { width: 100%; height: auto; display: block; margin-top: 10px; }
+    #caption { min-height: 3em; font-family: monospace; font-size: 0.9rem; }
+    .controls {
+      display: grid;
+      grid-template-columns: max-content 1fr;   /* label column | button column */
+      gap: 8px 14px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .controls .label { font-weight: bold; }
+    button {
+      font: inherit;
+      font-size: 0.9rem;
+      padding: 0.45rem 1rem;
+      border: 1.5px solid #0e1353;
+      background: #fff;
+      color: #0e1353;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+    }
+    button:hover { background: #eef0fd; }
+    button:focus-visible { outline: 3px solid #9da3f1; outline-offset: 2px; }
+    button[aria-pressed="true"] { background: #0e1353; color: #fff; }
+
+    /* join the buttons within a row into one segmented control */
+    .controls > div { display: inline-flex; }
+    .controls > div button { border-radius: 0; margin-left: -1.5px; }
+    .controls > div button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+    .controls > div button:last-child  { border-radius: 0 8px 8px 0; }
+
+    /* the action button gets its own accent so it doesn't look like a setting */
+    #randomize {
+      border-radius: 8px;
+      border-color: #e63946;
+      color: #e63946;
+    }
+    #randomize:hover { background: #e63946; color: #fff; }
+    #randomize:active { transform: translateY(1px); }
+
+    .controls-wrap {
+      display: flex;
+      align-items: center;     /* button vertically centred next to the three rows */
+      gap: 18px;
+      flex-wrap: wrap;         /* drops the button below the rows on narrow screens */
+      margin-bottom: 10px;
+    }
+
+    .cantilever-col {
+      flex: 1;                    /* takes the space right of the buttons */
+      min-width: 160px;
+      display: flex;
+      justify-content: center;    /* centered horizontally in the column */
+      align-items: center;        /* centered vertically next to the 3 rows */
+    }
+    .cantilever-col img {
+      width: 220px;               /* adjust to taste */
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .randomize-row {
+      display: flex;
+      justify-content: center;    /* button centered above the graph */
+      margin-bottom: 10px;
+    }
+    #caption { min-height: 0; margin: 0.5rem 0 0; }
+    #notice  { margin: 0.5rem 0 0; }
+    .two-columns-grid { margin-bottom: 1rem; }
+    .two-columns-grid > * { padding-bottom: 0; }
+    h2 { margin-top: 1.5rem; }
+
+    .footer-wrap {
+      margin-top: 3rem;
+      margin-bottom: 1.5rem;   /* white space at the end of the page */
+
+    }
+    .footer-ellipse {
+      box-sizing: border-box;
+      width: 100%;                  /* spans the full width of the page content */
+      background: #cdd0f2;          /* same light blue as the sample map */
+      color: #0e1353;
+      padding: 0.5rem 1.5rem;       /* small vertical padding = thin bar */
+      border-radius: 999px;         /* fully rounded ends; use 8px for subtle corners */
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.2rem 1.5rem;           /* space between name and email */
+      text-align: center;
+    }
+    .footer-ellipse p { margin: 0; }
+    .footer-name { font-weight: bold; font-size: 1rem; }
+    .footer-contact { font-size: 0.95rem; }
+    .footer-ellipse a { color: #0e1353; }
+    .footer-ellipse a:focus-visible { outline: 3px solid #0e1353; outline-offset: 3px; }
+
+  </style>
+</head>
+<body>
+  <h1 class="centered">Atomic Force Microscopy</h1>
+  <div class="text-block">
+    <p>An atomic force microscope (AFM) detects a surface with a very precise tip on a tiny flexible arm called a cantilever. A laser bounces off the top of the cantilever onto a photodiode. When the cantilever moves, the laser spot is detected by the photodiode, and a voltage measurement is read. Through this, the AFM builds up a map of the surface topology.</p>
+  </div>
+  <h2 class="centered">Try it yourself</h2>
+  <p class="text-block">The map on the left is the sample. The colour lightness represents the height, where darker colours represent higher areas. Move the sliders to place the tip. The graph shows what the instrument records along the dashed line. Switch between Contact and Tapping mode to observe the difference.</p>
+
+  <div class="two-columns-grid">
+    <div class="scan-area">
+      <input id="posY" class="vertical" type="range" min="0" max="10" step="1" value="0" aria-label="Scan line (y)">
+      <canvas id="scan" width="396" height="396"></canvas>
+
+      <div></div>
+      <input id="pos" type="range" min="0" max="10" step="1" value="0" aria-label="Tip position (x)">
+    </div>
+
+    <div>
+      <div class="controls-wrap">
+        <div class="controls">
+          <span class="label">Mode</span>
+          <div>
+            <button id="modeContact" aria-pressed="true">Contact</button>
+            <button id="modeTap" aria-pressed="false">Tapping</button>
+          </div>
+
+          <span class="label">X axis</span>
+          <div>
+            <button id="secX" aria-pressed="true">x-section</button>
+            <button id="secY" aria-pressed="false">y-section</button>
+          </div>
+
+          <span class="label">Y axis</span>
+          <div>
+            <button id="unitV" aria-pressed="true">Signal (V)</button>
+            <button id="unitNm" aria-pressed="false">Height (nm)</button>
+          </div>
+        </div>
+
+        <div class="cantilever-col">
+          <img id="cantilever" src="cantilever-contact.png" alt="Cantilever pressed against the surface in contact mode">
+        </div>
+      </div>
+
+      <div class="randomize-row">
+        <button id="randomize">Generate New Topography</button>
+      </div>
+
+      <canvas id="graph" width="400" height="300"></canvas>
+      <p id="caption"></p>
+      <p id="notice"></p>
+    </div>
+  </div>
+
+  <h2 class="centered">How this simulation works</h2>
+    <div class="text-block">
+      <p><strong>The instrument measures volts:</strong> The photodiode detects the location of the laser spot, so the raw data is a voltage. To turn it into height, the software uses a calibration factor which sets how many nanometres the tip is moved per volt. </p>
+      <p><strong>Contact mode:</strong> The tip rests on the surface and the cantilever is slightly bent from the start. When the tip meets a higher area, it is pushed up and the cantilever bends more, so the deflection signal goes up. Over a lower area it bends less and the signal goes down.</p>
+      <p><strong>Tapping mode:</strong> The cantilever is made to oscillate up and down, so the tip only touches the surface briefly on each cycle. Far from the surface it swings with its full amplitude. The closer the tip is to the surface, the more the surface blocks the swing, so the amplitude signal goes down over higher areas. This is the opposite trend to contact mode. Because the tip does not drag along the surface, tapping is gentler and is often used for soft samples.</p>
+      <p><strong>Noise:</strong> Random noise is added to each measurement.</p>
+    </div>
+
+    <footer class="footer-wrap">
+      <div class="footer-ellipse">
+        <p class="footer-name">Duru Terzioglu</p>
+        <p class="footer-contact">
+          <a href="mailto:your.email@example.com">duruterzioglu@gmail.com</a>
+        </p>
+      </div>
+    </footer>
+
+
+<script>
+const MARKER = 'x';                 // change to 'dot' for a dot
+const N = 11;                       // positions per side; slider max must be N - 1
+
+/* ------------------------------------------------------------------
+   TOPOGRAPHY
+   topo[iy][ix] = height in nm. Row iy = 0 is the BOTTOM row of the scan.
+   Replace `topo` by your own 11 x 11 array of numbers if you like.
+------------------------------------------------------------------- */
+function heightAt(x, y) {
+  let h = 1;                                                    // flat substrate
+  h += 5 * Math.exp(-((x - 3) ** 2 + (y - 3) ** 2) / (2 * 1.3 ** 2)); // round bump
+  if (x >= 7 && x <= 9 && y >= 6 && y <= 9) h += 4;             // sharp-edged plateau
+  if (y === 8 && x <= 4) h = Math.max(0, h - 1);                // shallow trench
+  return Math.round(h * 10) / 10;
+}
+let topo = Array.from({ length: N }, (_, iy) =>
+  Array.from({ length: N }, (_, ix) => heightAt(ix, iy)));
+
+const hMin = 0;
+let hMax = Math.ceil(Math.max(...topo.flat()));   // colour range of the sample map
+
+/* Random topography: flat substrate plus 2-4 round bumps, and with some
+   probability a sharp-edged plateau and a trench. */
+const rnd = (a, b) => a + Math.random() * (b - a);
+const rndInt = (a, b) => Math.floor(rnd(a, b + 1));
+
+function randomTopo() {
+  const bumps = Array.from({ length: rndInt(2, 4) }, () => ({
+    cx: rnd(0, N - 1), cy: rnd(0, N - 1), amp: rnd(1.5, 4.5), sigma: rnd(0.8, 2)
+  }));
+  const plateau = Math.random() < 0.6 ? {
+    x0: rndInt(0, 6), y0: rndInt(0, 6), w: rndInt(2, 4), h: rndInt(2, 4), height: rnd(1.5, 3.5)
+  } : null;
+  const trench = Math.random() < 0.4 ? { row: rndInt(1, N - 2), depth: rnd(0.5, 1) } : null;
+
+  return Array.from({ length: N }, (_, y) =>
+    Array.from({ length: N }, (_, x) => {
+      let h = 1;
+      for (const b of bumps) h += b.amp * Math.exp(-((x - b.cx) ** 2 + (y - b.cy) ** 2) / (2 * b.sigma ** 2));
+      if (plateau && x >= plateau.x0 && x < plateau.x0 + plateau.w &&
+                     y >= plateau.y0 && y < plateau.y0 + plateau.h) h += plateau.height;
+      if (trench && y === trench.row) h -= trench.depth;
+      return Math.round(Math.max(0, h) * 10) / 10;
+    }));
+}
+
+function newTopography() {
+  topo = randomTopo();
+  noise = makeNoise();
+  hMax = Math.max(4, Math.ceil(Math.max(...topo.flat())));
+  draw();
+}
+
+/* ------------------------------------------------------------------
+   MEASUREMENT MODEL
+   The instrument records a photodiode voltage, not a height.
+   Software converts it with a calibration factor (InvOLS, nm per volt).
+
+   Contact (constant height): deflection signal rises with height
+       V = V_PRELOAD + h / INVOLS          h = (V - V_PRELOAD) * INVOLS
+   Tapping (constant height): oscillation amplitude falls with height
+       V = (D_TAP - h) / INVOLS            h = D_TAP - V * INVOLS
+------------------------------------------------------------------- */
+let mode = 'contact';        // 'contact' | 'tap'
+let units = 'V';             // 'V' | 'nm'
+
+const INVOLS    = 5;         // nm per volt (exaggerated for the demo)
+const V_PRELOAD = 1;         // V, deflection at h = 0 (contact)
+const D_TAP     = 14;        // nm, tip-to-reference distance (tapping)
+const A_FREE    = 3;         // V, free amplitude (tapping)
+const NOISE_V   = 0.03;      // V, electronic noise
+
+function makeNoise() {
+  return Array.from({ length: N }, () =>
+    Array.from({ length: N }, () => (Math.random() - 0.5) * 2 * NOISE_V));
+}
+let noise = makeNoise();
+
+function heightToVoltage(h) {
+  return mode === 'contact'
+    ? V_PRELOAD + h / INVOLS
+    : Math.min(A_FREE, Math.max(0, (D_TAP - h) / INVOLS));
+}
+function voltageToHeight(v) {
+  return mode === 'contact'
+    ? (v - V_PRELOAD) * INVOLS
+    : D_TAP - v * INVOLS;
+}
+function measuredVoltage(i, j) { return heightToVoltage(topo[j][i]) + noise[j][i]; }
+function shown(i, j) {                       // quantity plotted on the graph
+  const v = measuredVoltage(i, j);
+  return units === 'V' ? v : voltageToHeight(v);
+}
+
+/* ------------------------------------------------------------------ */
+const canvas = document.getElementById('scan');
+const ctx = canvas.getContext('2d');
+const cell = canvas.width / N;
+let ix = 0, iy = 0;
+let section = 'x';
+
+// light -> dark colour map
+function heightColor(h) {
+  const t = (h - hMin) / (hMax - hMin);
+  const a = [232, 234, 252], b = [59, 68, 184];
+  const c = a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+function drawTopography() {
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      ctx.fillStyle = heightColor(topo[j][i]);
+      ctx.fillRect(i * cell, (N - 1 - j) * cell, cell + 0.5, cell + 0.5);
+    }
+  }
+}
+
+function drawMarker() {
+  const cx = (ix + 0.5) * cell;
+  const cy = (N - 1 - iy + 0.5) * cell;
+  const r = cell * 0.3;
+
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (MARKER === 'dot') {
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  } else {
+    ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r);
+    ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r);
+  }
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.stroke();
+  ctx.strokeStyle = '#0e1353'; ctx.lineWidth = 3; ctx.stroke();
+  if (MARKER === 'dot') { ctx.fillStyle = '#e63946'; ctx.fill(); }
+}
+
+function drawGuides() {
+  const cx = (ix + 0.5) * cell;
+  const cy = (N - 1 - iy + 0.5) * cell;
+
+  ctx.save();
+  ctx.setLineDash([4, 6]);
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if (section === 'x') {                    // highlight the line that is plotted
+    ctx.moveTo(0, cy); ctx.lineTo(canvas.width, cy);
+  } else {
+    ctx.moveTo(cx, 0); ctx.lineTo(cx, canvas.height);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = '#0e1353';              // the other line, subdued
+  ctx.beginPath();
+  if (section === 'x') { ctx.moveTo(cx, 0); ctx.lineTo(cx, canvas.height); }
+  else                 { ctx.moveTo(0, cy); ctx.lineTo(canvas.width, cy); }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------------- cross-section graph ---------------- */
+const graph = document.getElementById('graph');
+const gctx = graph.getContext('2d');
+
+function drawGraph() {
+  const W = graph.width, H = graph.height;
+  const m = { l: 50, r: 15, t: 15, b: 45 };         // margins
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+
+  // profile along the chosen line
+  const data = section === 'x'
+    ? Array.from({ length: N }, (_, i) => shown(i, iy))
+    : Array.from({ length: N }, (_, j) => shown(ix, j));
+  const cur = section === 'x' ? ix : iy;
+
+  // axis range from the whole image, so it stays fixed while the tip moves
+  const all = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) all.push(shown(i, j));
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const pad = (hi - lo) * 0.1 || 1;
+  lo -= pad; hi += pad;
+
+  const X = k => m.l + (k / (N - 1)) * pw;
+  const Y = v => m.t + ph - ((v - lo) / (hi - lo)) * ph;
+
+  gctx.clearRect(0, 0, W, H);
+  gctx.fillStyle = '#fff';
+  gctx.fillRect(0, 0, W, H);
+
+  // grid + y ticks
+  gctx.font = '12px sans-serif';
+  gctx.fillStyle = '#333';
+  gctx.strokeStyle = '#e3e5fa';
+  gctx.lineWidth = 1;
+  gctx.textAlign = 'right';
+  gctx.textBaseline = 'middle';
+  for (let t = 0; t <= 4; t++) {
+    const val = lo + (hi - lo) * t / 4;
+    gctx.beginPath(); gctx.moveTo(m.l, Y(val)); gctx.lineTo(W - m.r, Y(val)); gctx.stroke();
+    gctx.fillText(val.toFixed(units === 'V' ? 2 : 1), m.l - 8, Y(val));
+  }
+  // x ticks
+  gctx.textAlign = 'center';
+  gctx.textBaseline = 'top';
+  for (let k = 0; k < N; k++) gctx.fillText(k, X(k), H - m.b + 8);
+
+  // axes
+  gctx.strokeStyle = '#0e1353';
+  gctx.lineWidth = 2;
+  gctx.beginPath();
+  gctx.moveTo(m.l, m.t); gctx.lineTo(m.l, H - m.b); gctx.lineTo(W - m.r, H - m.b);
+  gctx.stroke();
+
+  // axis labels
+  gctx.fillStyle = '#0e1353';
+  gctx.font = '14px sans-serif';
+  gctx.textAlign = 'center';
+  gctx.textBaseline = 'alphabetic';
+  gctx.fillText(section === 'x' ? 'x position' : 'y position', m.l + pw / 2, H - 8);
+  gctx.save();
+  gctx.translate(14, m.t + ph / 2);
+  gctx.rotate(-Math.PI / 2);
+  gctx.fillText(units === 'V'
+    ? (mode === 'contact' ? 'Deflection signal [V]' : 'Amplitude signal [V]')
+    : 'Height [nm]', 0, 0);
+  gctx.restore();
+
+  // sample points joined by lines
+  gctx.strokeStyle = '#3b44b8';
+  gctx.lineWidth = 3;
+  gctx.lineJoin = 'round';
+  gctx.beginPath();
+  data.forEach((v, k) => k ? gctx.lineTo(X(k), Y(v)) : gctx.moveTo(X(k), Y(v)));
+  gctx.stroke();
+  gctx.fillStyle = '#3b44b8';
+  data.forEach((v, k) => { gctx.beginPath(); gctx.arc(X(k), Y(v), 3.5, 0, Math.PI * 2); gctx.fill(); });
+
+  // current tip position
+  gctx.strokeStyle = '#0e1353';
+  gctx.setLineDash([4, 5]);
+  gctx.lineWidth = 1.5;
+  gctx.beginPath(); gctx.moveTo(X(cur), m.t); gctx.lineTo(X(cur), H - m.b); gctx.stroke();
+  gctx.setLineDash([]);
+  gctx.beginPath();
+  gctx.arc(X(cur), Y(data[cur]), 8, 0, Math.PI * 2);
+  gctx.fillStyle = '#e63946';
+  gctx.fill();
+  gctx.strokeStyle = '#fff';
+  gctx.lineWidth = 2.5;
+  gctx.stroke();
+}
+
+function draw() {
+  drawTopography();
+  drawGuides();
+  drawMarker();
+  drawGraph();
+}
+
+function setSection(s) {
+  section = s;
+  document.getElementById('secX').setAttribute('aria-pressed', s === 'x');
+  document.getElementById('secY').setAttribute('aria-pressed', s === 'y');
+  draw();
+}
+const CANTILEVER = {
+  contact: { src: 'cantilever-contact.png', alt: 'Cantilever pressed against the surface in contact mode' },
+  tap:     { src: 'cantilever-tapping.gif',  alt: 'Cantilever oscillating above the surface in tapping mode' }
+};
+function updateCantilever() {
+  const img = document.getElementById('cantilever');
+  img.src = CANTILEVER[mode].src;
+  img.alt = CANTILEVER[mode].alt;
+}
+function setMode(m) {
+  mode = m;
+  document.getElementById('modeContact').setAttribute('aria-pressed', m === 'contact');
+  document.getElementById('modeTap').setAttribute('aria-pressed', m === 'tap');
+  updateCantilever();
+  draw();
+}
+function setUnits(u) {
+  units = u;
+  document.getElementById('unitV').setAttribute('aria-pressed', u === 'V');
+  document.getElementById('unitNm').setAttribute('aria-pressed', u === 'nm');
+  draw();
+}
+
+document.getElementById('pos').oninput  = e => { ix = +e.target.value; draw(); };
+document.getElementById('posY').oninput = e => { iy = +e.target.value; draw(); };
+document.getElementById('secX').onclick = () => setSection('x');
+document.getElementById('secY').onclick = () => setSection('y');
+document.getElementById('randomize').onclick = newTopography;
+document.getElementById('modeContact').onclick = () => setMode('contact');
+document.getElementById('modeTap').onclick     = () => setMode('tap');
+document.getElementById('unitV').onclick       = () => setUnits('V');
+document.getElementById('unitNm').onclick      = () => setUnits('nm');
+
+draw();
+</script>
+</body>
+</html>
